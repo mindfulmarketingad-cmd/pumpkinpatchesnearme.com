@@ -13,6 +13,18 @@ import {
 import { resolve, dirname, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { slugify, STATES, DAYS, CHRISTMAS_TREES_FEATURE, withChristmasTreeFeature } from './lib/listings.mjs';
+import {
+  hasStayCoords,
+  hasListingLocation,
+  listingAddress,
+  stay22EmbedUrl,
+  stay22AllezUrl,
+  stayIntro,
+  directionsUrl,
+  googleMapsEmbedUrl,
+  mapAriaLabel,
+  STAY22_EMBED_HEIGHT,
+} from './lib/stay22.mjs';
 
 const BERRY_SLUG = 'u-pick-berry-farms';
 const BERRY_FEATURE = 'Berry & fruit picking';
@@ -5344,6 +5356,54 @@ ${statesWith
   }
 }
 
+function stayNearbyHtml(listing, place, address, hasLocation) {
+  if (!hasLocation) return '';
+  const embed = stay22EmbedUrl({
+    lat: listing.lat,
+    lng: listing.lng,
+    address: hasStayCoords(listing.lat, listing.lng) ? '' : address,
+  });
+  const allez = stay22AllezUrl({
+    lat: listing.lat,
+    lng: listing.lng,
+    address: hasStayCoords(listing.lat, listing.lng) ? '' : address,
+  });
+  if (!embed || !allez) return '';
+  const name = esc(listing.name);
+  const frameTitle = attr(`Places to stay near ${listing.name}`);
+  return `<section class="stay-nearby" id="where-to-stay" aria-labelledby="stay-nearby-h">
+  <h2 id="stay-nearby-h">Where to Stay Near ${name}</h2>
+  <p>${esc(stayIntro(listing, place))}</p>
+  <div class="stay-nearby-frame" data-stay-embed>
+    <iframe
+      class="stay-nearby-map"
+      data-stay-src="${attr(embed)}"
+      title="${frameTitle}"
+      width="100%"
+      height="${STAY22_EMBED_HEIGHT}"
+      loading="lazy"
+      referrerpolicy="no-referrer-when-downgrade"
+    ></iframe>
+    <noscript>
+      <style>.stay-nearby-map[data-stay-src]{display:none!important}</style>
+      <iframe
+        class="stay-nearby-map"
+        src="${attr(embed)}"
+        title="${frameTitle}"
+        width="100%"
+        height="${STAY22_EMBED_HEIGHT}"
+        loading="lazy"
+        referrerpolicy="no-referrer-when-downgrade"
+      ></iframe>
+    </noscript>
+  </div>
+  <p class="stay-nearby-cta">
+    <a class="btn btn-primary" href="${attr(allez)}" rel="sponsored nofollow noopener" target="_blank">See stays near ${name}</a>
+  </p>
+  <p class="stay-nearby-note">Stay links are affiliate links. If you book through Stay22 we may earn a commission at no extra cost to you.</p>
+</section>`;
+}
+
 /* --- listing detail pages ------------------------------------------------ */
 
 // Some operators run several same-named seasonal lots in one town (real,
@@ -5427,7 +5487,11 @@ for (const l of listings) {
     .filter(Boolean)
     .filter((g, i, arr) => arr.findIndex((x) => x.href === g.href) === i);
 
-  const address = l.fullAddress || [l.street, place, l.postalCode].filter(Boolean).join(', ');
+  const address = listingAddress(l) || [l.street, place, l.postalCode].filter(Boolean).join(', ');
+  const hasCoords = hasStayCoords(l.lat, l.lng);
+  const hasLocation = hasListingLocation(l);
+  const listingDirectionsUrl = directionsUrl(l, address);
+  const mapLabel = mapAriaLabel(l, place);
   const hoursRows = l.hours
     ? DAYS.map(
         (d) =>
@@ -5480,6 +5544,11 @@ ${renderAdSlot('square')}
     ${l.directions ? `<h2>Directions</h2>\n    <p>${esc(l.directions)}</p>` : ''}
 
     ${locationParagraphHtml(l, address, place)}
+    ${hasCoords ? `<div class="detail-map listing-minimap" id="detail-map" data-lat="${l.lat}" data-lng="${l.lng}" data-name="${attr(l.name)}" role="region" aria-label="${attr(mapLabel)}" title="${attr(mapLabel)}"></div>
+    ${listingDirectionsUrl ? `<p class="detail-map-directions"><a href="${attr(listingDirectionsUrl)}" target="_blank" rel="noopener nofollow">Get directions</a></p>` : ''}` : hasLocation ? `<div class="detail-map detail-map-embed listing-minimap">
+      <iframe src="${attr(googleMapsEmbedUrl(l, address))}" title="${attr(mapLabel)}" aria-label="${attr(mapLabel)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+    </div>
+    ${listingDirectionsUrl ? `<p class="detail-map-directions"><a href="${attr(listingDirectionsUrl)}" target="_blank" rel="noopener nofollow">Get directions</a></p>` : ''}` : ''}
 
     ${faq.html}
 
@@ -5524,10 +5593,9 @@ ${listingGuides.map((g) => `      <li><a href="${g.href}">${esc(g.title)}</a></l
         ${l.state ? `<li><b>State</b><span><a href="${statePath(l.state)}">${esc(l.state)}</a></span></li>` : ''}
       </ul>
       <p style="margin:1rem 0 0">
-        <a class="btn btn-primary btn-block" href="https://www.google.com/maps/dir/?api=1&amp;destination=${l.lat},${l.lng}" target="_blank" rel="noopener nofollow">Get directions</a>
+        ${listingDirectionsUrl ? `<a class="btn btn-primary btn-block" href="${attr(listingDirectionsUrl)}" target="_blank" rel="noopener nofollow">Get directions</a>` : ''}
       </p>
     </div>
-    <div class="detail-map" id="detail-map" data-lat="${l.lat}" data-lng="${l.lng}" data-name="${attr(l.name)}" style="margin-top:1.25rem"></div>
     ${(l.features || []).length ? `<div class="card" style="margin-top:1.25rem">
       <h3>At this farm</h3>
       <ul class="fact-list">
@@ -5548,7 +5616,8 @@ ${categories
     </div>
     <p style="font-size:0.85rem;color:var(--muted);margin-top:0.75rem">Listing details come from public business data and may be out of date. <a href="/contact/">Report a correction</a> for free, or <a href="/partners/">claim this listing</a>.</p>
   </aside>
-</div>`;
+</div>
+${stayNearbyHtml(l, place, address, hasLocation)}`;
 
   const jsonld = {
     '@context': 'https://schema.org',
@@ -5585,8 +5654,12 @@ ${categories
   };
 
   // Leaflet is fetched by detail-map.js as the map nears the viewport, not
-  // shipped with the page — see the lazy loader there.
-  const scripts = `<script src="/assets/js/detail-map.js?v=${ASSET_VERSION}" defer></script>`;
+  // shipped with the page — see the lazy loader there. Stay22 is likewise
+  // assigned to its iframe only when the lodging section nears the viewport.
+  const scripts = [
+    hasCoords ? `<script src="/assets/js/detail-map.js?v=${ASSET_VERSION}" defer></script>` : '',
+    hasLocation ? `<script src="/assets/js/stay22-embed.js?v=${ASSET_VERSION}" defer></script>` : '',
+  ].filter(Boolean).join('\n');
 
   writePage(path, render(meta, body, { jsonld, scripts }));
   if (!l.sample) addToSitemap(path, '0.6', 'monthly');
