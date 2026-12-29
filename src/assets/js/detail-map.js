@@ -39,7 +39,7 @@
   function initMap() {
   var map = L.map(el, {
     center: [lat, lng],
-    zoom: 13,
+    zoom: 15,
     scrollWheelZoom: false,
     doubleClickZoom: false,
     touchZoom: false,
