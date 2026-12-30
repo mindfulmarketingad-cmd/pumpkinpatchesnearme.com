@@ -1334,3 +1334,37 @@ a.tag-link:hover { background: var(--orange); border-color: var(--orange); color
   .ec-input { flex: 0 0 auto; width: 100%; }
   .ec-btn { width: 100%; }
 }
+
+/* Affiliate disclosure + product cards used on shopping guides.
+   Cards stay image-free so we never hotlink retailer photos. */
+.affiliate-disclosure {
+  font-size: 0.92rem;
+  color: var(--ink-2);
+  background: var(--orange-50);
+  border: 1px solid var(--orange-100);
+  border-left: 4px solid var(--orange);
+  padding: 0.85rem 1.1rem;
+  margin: 0 0 1.4rem;
+}
+.product-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0 1.75rem;
+}
+.product-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 1.15rem 1.2rem 1.25rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.product-card h3 { margin: 0; font-size: 1.08rem; }
+.product-card p { margin: 0; color: var(--ink-2); flex: 1 1 auto; }
+.product-card .btn { align-self: flex-start; }
+@media (max-width: 720px) {
+  .product-card-grid { grid-template-columns: 1fr; }
+  .product-card .btn { align-self: stretch; text-align: center; }
+}
