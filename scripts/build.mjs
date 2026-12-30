@@ -1972,11 +1972,8 @@ for (const post of handAuthoredPosts) {
   const { toc, body: bodyWithIds } = autoToc(postBody);
   const heroSrc = pickBlogPhoto(handAuthoredHeroIndex++);
   const heroHtml = blogHeroFigureHtml(heroSrc, post.meta.h1 || post.meta.title);
-  const jsonld = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'BlogPosting',
+  const articleLd = {
+        '@type': post.meta.schemaType === 'Article' ? 'Article' : 'BlogPosting',
         headline: post.meta.h1 || post.meta.title,
         description: post.meta.description,
         datePublished: post.meta.date,
@@ -1992,12 +1989,34 @@ for (const post of handAuthoredPosts) {
           url: SITE_URL,
           logo: { '@type': 'ImageObject', url: `${SITE_URL}/assets/img/icon-512.png` },
         },
-      },
+      };
+  const faqLd = Array.isArray(post.meta.faq) && post.meta.faq.length
+    ? [{
+        '@type': 'FAQPage',
+        mainEntity: post.meta.faq.map((item) => ({
+          '@type': 'Question',
+          name: item.q,
+          acceptedAnswer: { '@type': 'Answer', text: String(item.a || '').replace(/<[^>]+>/g, '') },
+        })),
+      }]
+    : [];
+  const jsonld = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      articleLd,
+      ...faqLd,
       breadcrumbJsonLd(meta.trail, meta.path),
     ],
   };
   const byline = renderByline(post.meta.author, post.meta.date, post.meta.readingTime);
-  writePage(meta.path, render(meta, heroHtml + byline + toc + injectInArticleAd(bodyWithIds), { jsonld }));
+  // Keep the affiliate disclosure above the jump-link TOC so it is visible
+  // near the top of shopping guides, not buried under the contents list.
+  const disclosureMatch = bodyWithIds.match(/<p class="affiliate-disclosure">[\s\S]*?<\/p>/);
+  const disclosureHtml = disclosureMatch ? disclosureMatch[0] : '';
+  const bodyWithoutDisclosure = disclosureHtml
+    ? bodyWithIds.replace(disclosureHtml, '').replace(/^\s+/, '')
+    : bodyWithIds;
+  writePage(meta.path, render(meta, heroHtml + byline + disclosureHtml + toc + injectInArticleAd(bodyWithoutDisclosure), { jsonld }));
   addToSitemap(meta.path, '0.6', 'monthly', post.meta.updated || post.meta.date);
 }
 
@@ -4952,6 +4971,12 @@ ${experiencesLink}` : `<p><a href="${path}">All ${esc(stateName)} pumpkin patche
 <h2>Planning a ${esc(stateName)} pumpkin patch trip</h2>
 <p>Pumpkin patch season in ${esc(stateName)} generally runs from mid-September through the first weekend of November, with the busiest weekends falling in mid-October. Weekday mornings are the quietest time to visit, and many farms charge admission only on weekends when the corn maze, hayrides and food stands are all running.</p>
 <p>Bring cash — plenty of family farms still run cash-only gates or wagon rides — and check whether the patch charges by the pumpkin, by the pound or as a flat admission. Call ahead after heavy rain, since field access is the first thing farms close.</p>
+${pg.pageNum === 1 ? `<h2>Guides for the visit</h2>
+<ul class="link-list">
+  <li><a href="/blog/fall-farm-visit-packing-list/">Fall farm visit packing list</a></li>
+  <li><a href="/blog/what-to-wear-to-a-pumpkin-patch/">What to wear to a pumpkin patch</a></li>
+  <li><a href="/blog/best-pumpkin-carving-kits/">Best pumpkin carving kits</a></li>
+</ul>` : ''}
 <p><a class="btn btn-outline" href="/">Search the ${esc(stateName)} map</a></p>
 ${pg.pageNum === 1 ? renderEmailCapture(stateName, { tone: 'inline' }) : ''}
 ${pg.pageNum === 1 ? renderPhotoGallery(items, path, stateName) : ''}
@@ -5311,6 +5336,15 @@ ${statesWith
   ${catGuidesSection}
 
   ${catFaqHtml}
+
+  ${['u-pick-pumpkin-patches', 'corn-mazes', 'hayrides', 'petting-zoos', 'fall-festivals'].includes(cat.slug)
+    ? `<h2>Guides for the visit</h2>
+  <ul class="link-list">
+    <li><a href="/blog/fall-farm-visit-packing-list/">Fall farm visit packing list</a></li>
+    <li><a href="/blog/what-to-wear-to-a-pumpkin-patch/">What to wear to a pumpkin patch</a></li>
+    <li><a href="/blog/best-pumpkin-carving-kits/">Best pumpkin carving kits</a></li>
+  </ul>`
+    : ''}
 
   ${cat.slug === 'christmas-tree-farms'
     ? `<h2>Find a Christmas tree near you</h2>

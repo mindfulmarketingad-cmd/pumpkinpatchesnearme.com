@@ -46,7 +46,7 @@
   // as /{state}/{city}/{listing}/, matching listingPath()/cityPath() in
   // scripts/build.mjs.
   var NON_STATE_TOP_SLUGS = [
-    'about', 'add-a-listing', 'authors', 'blog', 'contact', 'dashboard',
+    'about', 'add-a-listing', 'affiliate-disclosure', 'authors', 'blog', 'contact', 'dashboard',
     'disclaimer', 'featured', 'partners', 'privacy', 'pumpkin-patches',
     'search', 'sitemap', 'states', 'terms',
     'corn-mazes', 'u-pick-pumpkin-patches', 'hayrides', 'haunted-attractions',
