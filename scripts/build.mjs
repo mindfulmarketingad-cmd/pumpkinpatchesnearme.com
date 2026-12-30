@@ -354,6 +354,17 @@ const esc = (s) =>
 
 const attr = (s) => esc(s).replace(/'/g, '&#39;');
 
+/** Directions anchors keep a Google Maps href for crawlers and no-JS
+ *  visitors. data-directions plus the real listing coordinates, address
+ *  and name let directions.js switch iPhone/iPad to Apple Maps. */
+function directionsAnchor(listing, { className = '', innerHtml = 'Directions', address } = {}) {
+  const destAddress = address || listingAddress(listing);
+  const href = directionsUrl(listing, destAddress);
+  if (!href) return '';
+  const coords = hasStayCoords(listing?.lat, listing?.lng);
+  return `<a${className ? ` class="${attr(className)}"` : ''} href="${attr(href)}" target="_blank" rel="noopener nofollow" data-directions${coords ? ` data-lat="${listing.lat}" data-lng="${listing.lng}"` : ''}${destAddress ? ` data-address="${attr(destAddress)}"` : ''}${listing?.name ? ` data-name="${attr(listing.name)}"` : ''}>${innerHtml}</a>`;
+}
+
 // Meta descriptions get cut off in the SERP snippet somewhere around 155-160
 // characters — trimming at a word boundary here keeps every page's tag
 // under that budget instead of relying on each call site to count.
@@ -679,7 +690,7 @@ function renderCard(l, { showState = true, showCity = true, headingLevel = 3 } =
     ${tags.length ? `<div class="tag-row">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
     <div class="card-actions">
       <a class="btn btn-primary btn-sm" href="${listingPath(l)}">View details</a>
-      <a class="btn btn-outline btn-sm" href="https://www.google.com/maps/dir/?api=1&amp;destination=${l.lat},${l.lng}" target="_blank" rel="noopener nofollow">Directions</a>
+      ${directionsAnchor(l, { className: 'btn btn-outline btn-sm', innerHtml: 'Directions' })}
     </div>
   </div>
 </article>`;
@@ -1009,7 +1020,7 @@ function renderListicleEntry(l, rank, stateName) {
     </div>
     <div class="card-actions">
       <a class="btn btn-primary btn-sm" href="${listingPath(l)}">View details</a>
-      <a class="btn btn-outline btn-sm" href="https://www.google.com/maps/dir/?api=1&amp;destination=${l.lat},${l.lng}" target="_blank" rel="noopener nofollow">Directions</a>
+      ${directionsAnchor(l, { className: 'btn btn-outline btn-sm', innerHtml: 'Directions' })}
     </div>
   </div>
 </article>`;
@@ -1059,7 +1070,6 @@ function renderPillarEntry(l, rank, stateName) {
   // photo set) instead of leaving the rating, address and photo count as
   // plain text.
   const reviewsUrl = l.placeId ? `https://search.google.com/local/reviews?placeid=${encodeURIComponent(l.placeId)}` : l.mapsUrl || '';
-  const directionsUrl = Number.isFinite(l.lat) && Number.isFinite(l.lng) ? `https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}` : '';
   const photosUrl = l.mapsUrl || '';
 
   const ratingReviewsInner = `${l.rating ? `<span class="rating"><span class="stars" aria-hidden="true">${stars(l.rating)}</span> ${l.rating.toFixed(1)}</span>` : ''}${l.reviews ? `<span>${l.reviews.toLocaleString('en-US')} reviews</span>` : ''}`;
@@ -1086,7 +1096,7 @@ function renderPillarEntry(l, rank, stateName) {
       <div class="pillar-entry-body">
         <h3><a href="${listingPath(l)}">${esc(l.name)}</a></h3>
         <p class="listing-meta">${ratingReviewsHtml}${placeHtml}<span class="pillar-distance" hidden></span></p>
-        ${address ? `<p class="pillar-address">${directionsUrl ? `<a href="${attr(directionsUrl)}" target="_blank" rel="noopener nofollow">${esc(address)}</a>` : esc(address)}</p>` : ''}
+        ${address ? `<p class="pillar-address">${directionsAnchor(l, { innerHtml: esc(address), address }) || esc(address)}</p>` : ''}
         ${contactHtml}
         <p class="pillar-hours-today">${l.hours ? '' : 'Hours not listed — confirm directly before you go.'}</p>
         <p class="pillar-perfect-for"><strong>${esc(perfectForText(l))}.</strong></p>
@@ -5545,10 +5555,10 @@ ${renderAdSlot('square')}
 
     ${locationParagraphHtml(l, address, place)}
     ${hasCoords ? `<div class="detail-map listing-minimap" id="detail-map" data-lat="${l.lat}" data-lng="${l.lng}" data-name="${attr(l.name)}" role="region" aria-label="${attr(mapLabel)}" title="${attr(mapLabel)}"></div>
-    ${listingDirectionsUrl ? `<p class="detail-map-directions"><a href="${attr(listingDirectionsUrl)}" target="_blank" rel="noopener nofollow">Get directions</a></p>` : ''}` : hasLocation ? `<div class="detail-map detail-map-embed listing-minimap">
+    ${listingDirectionsUrl ? `<p class="detail-map-directions">${directionsAnchor(l, { innerHtml: 'Get directions', address })}</p>` : ''}` : hasLocation ? `<div class="detail-map detail-map-embed listing-minimap">
       <iframe src="${attr(googleMapsEmbedUrl(l, address))}" title="${attr(mapLabel)}" aria-label="${attr(mapLabel)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
     </div>
-    ${listingDirectionsUrl ? `<p class="detail-map-directions"><a href="${attr(listingDirectionsUrl)}" target="_blank" rel="noopener nofollow">Get directions</a></p>` : ''}` : ''}
+    ${listingDirectionsUrl ? `<p class="detail-map-directions">${directionsAnchor(l, { innerHtml: 'Get directions', address })}</p>` : ''}` : ''}
 
     ${faq.html}
 
@@ -5593,7 +5603,7 @@ ${listingGuides.map((g) => `      <li><a href="${g.href}">${esc(g.title)}</a></l
         ${l.state ? `<li><b>State</b><span><a href="${statePath(l.state)}">${esc(l.state)}</a></span></li>` : ''}
       </ul>
       <p style="margin:1rem 0 0">
-        ${listingDirectionsUrl ? `<a class="btn btn-primary btn-block" href="${attr(listingDirectionsUrl)}" target="_blank" rel="noopener nofollow">Get directions</a>` : ''}
+        ${listingDirectionsUrl ? directionsAnchor(l, { className: 'btn btn-primary btn-block', innerHtml: 'Get directions', address }) : ''}
       </p>
     </div>
     ${(l.features || []).length ? `<div class="card" style="margin-top:1.25rem">
