@@ -178,9 +178,9 @@
       return;
     }
 
-    var directionsLink = event.target.closest('a[href*="google.com/maps/dir"]');
+    var directionsLink = event.target.closest('a[data-directions], a[href*="google.com/maps/dir"], a[href*="maps.apple.com"]');
     if (directionsLink) {
-      var pillarEntry = directionsLink.closest('[data-name]');
+      var pillarEntry = directionsLink.closest('.pillar-entry');
       if (pillarEntry) {
         trackEvent('directions_click', {
           listing_slug: pillarEntry.id || null,
