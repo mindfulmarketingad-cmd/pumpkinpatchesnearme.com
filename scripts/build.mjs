@@ -197,16 +197,93 @@ function fallbackPhotoFor(l) {
   return FALLBACK_PHOTOS[seededHash(key) % FALLBACK_PHOTOS.length];
 }
 
+function fallbackStem(src) {
+  return String(src || '').replace(/\.jpg$/i, '');
+}
+
+function fallbackVariantSrcset(src, ext) {
+  const stem = fallbackStem(src);
+  if (!stem.startsWith('/assets/img/fallbacks/')) return '';
+  const name = stem.slice('/assets/img/fallbacks/'.length);
+  const dir = join(SRC, 'assets/img/fallbacks');
+  const widths = [];
+  for (const file of readdirSync(dir)) {
+    const match = file.match(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d+)\\.${ext}$`));
+    if (match) widths.push(Number(match[1]));
+  }
+  widths.sort((a, b) => a - b);
+  return widths.map((w) => `${stem}-${w}.${ext} ${w}w`).join(', ');
+}
+
+function fallbackPictureHtml({
+  src,
+  alt,
+  className = '',
+  width,
+  height,
+  sizes = '',
+  loading = 'lazy',
+  fetchPriority = '',
+  decoding = 'async',
+  onerror = '',
+} = {}) {
+  const avif = fallbackVariantSrcset(src, 'avif');
+  const webp = fallbackVariantSrcset(src, 'webp');
+  const jpeg = fallbackVariantSrcset(src, 'jpg');
+  const priority = fetchPriority ? ` fetchpriority="${attr(fetchPriority)}"` : '';
+  const sizeAttr = sizes ? ` sizes="${attr(sizes)}"` : '';
+  // Prefer the largest generated JPEG as the img src so even the fallback
+  // format is a sized file rather than the original camera JPEG.
+  const fallbackSrc = jpeg
+    ? `${fallbackStem(src)}-${Math.max(...jpeg.split(', ').map((part) => Number(part.trim().split(/\s+/)[1].replace(/w$/, ''))))}.jpg`
+    : src;
+  const classAttr = className ? ` class="${attr(className)}"` : '';
+  const img = `<img${classAttr} src="${attr(fallbackSrc)}" alt="${attr(alt)}" width="${width}" height="${height}" loading="${loading}" decoding="${decoding}"${priority}${sizeAttr}${jpeg ? ` srcset="${attr(jpeg)}"` : ''}${onerror}>`;
+  if (!avif && !webp) return img;
+  return `<picture>${avif ? `<source type="image/avif" srcset="${attr(avif)}"${sizeAttr}>` : ''}${webp ? `<source type="image/webp" srcset="${attr(webp)}"${sizeAttr}>` : ''}${img}</picture>`;
+}
+
+function fallbackCardSrc(src) {
+  const webp = String(src || '').replace(/\.jpg$/i, '.webp');
+  const file = join(SRC, webp.replace(/^\//, ''));
+  return existsSync(file) ? webp : src;
+}
+
+function lcpPreloadTag(src, sizes) {
+  const avif = fallbackVariantSrcset(src, 'avif');
+  if (avif) {
+    return `<link rel="preload" as="image" type="image/avif" imagesrcset="${attr(avif)}" imagesizes="${attr(sizes)}" fetchpriority="high">`;
+  }
+  return `<link rel="preload" as="image" href="${attr(src)}" fetchpriority="high">`;
+}
+
 function listingImage(l, { alt, className = '', sizes = '', size = 'card', loading = 'lazy', fetchPriority = '' } = {}) {
   const preset = IMAGE_SIZES[size] || IMAGE_SIZES.card;
   const altText = alt || `${l.name}${l.city ? ` in ${l.city}` : ''}`;
   const fallback = fallbackPhotoFor(l);
   const owned = ownedPhoto(l.photo);
-  const src = owned ? resizedPhotoUrl(owned, preset.width, preset.height) : fallback;
-  const priority = fetchPriority ? ` fetchpriority="${attr(fetchPriority)}"` : '';
+  const src = owned ? resizedPhotoUrl(owned, preset.width, preset.height) : fallbackCardSrc(fallback);
+  const priority = fetchPriority ? ` fetchpriority="${attr(fetchPriority)}"` : (!owned && loading === 'lazy' ? ' fetchpriority="low"' : '');
   // Only attach an error swap when the src is a real photo. The fallback
   // itself must not request a URL we already know will fail.
-  const onerror = owned ? ` onerror="this.onerror=null;this.src='${fallback}';"` : '';
+  const onerror = owned
+    ? ` onerror="this.onerror=null;this.src='${fallback}';"`
+    : (src.endsWith('.webp') ? ` onerror="this.onerror=null;this.src='${fallback}';"` : '');
+  // LCP heroes get modern formats and a sync decode so the photo can paint
+  // as soon as it arrives. Cards stay lazy JPEGs with a low fetch priority.
+  if (!owned && size === 'hero') {
+    return fallbackPictureHtml({
+      src: fallback,
+      alt: altText,
+      className,
+      width: preset.width,
+      height: preset.height,
+      sizes,
+      loading,
+      fetchPriority: fetchPriority || 'high',
+      decoding: 'sync',
+    });
+  }
   return `<img class="${className}" src="${attr(src)}" alt="${attr(altText)}" width="${preset.width}" height="${preset.height}" loading="${loading}" decoding="async"${priority}${sizes ? ` sizes="${attr(sizes)}"` : ''}${onerror}>`;
 }
 
@@ -4523,7 +4600,17 @@ const tokens = {
   // The homepage banner promotes the bookable experiences. Its photo is one
   // of our own files rather than a listing's, so the banner never pictures a
   // specific farm next to a "book a tour" offer that isn't theirs.
-  '{{HOME_HERO_IMAGE}}': '/assets/img/fallbacks/patch-03.jpg',
+  '{{HOME_HERO_PICTURE}}': fallbackPictureHtml({
+    src: '/assets/img/fallbacks/patch-03.jpg',
+    alt: '',
+    width: 640,
+    height: 480,
+    sizes: '100vw',
+    loading: 'eager',
+    fetchPriority: 'high',
+    decoding: 'sync',
+    onerror: ' onerror="this.onerror=null;this.src=\'/assets/img/fallbacks/pumpkin-patch-field.jpg\';"',
+  }),
   // Counts come from the built data, so the claim on the banner can't drift
   // away from what /experiences/ actually lists.
   '{{HOME_HERO_SUB}}': experiencesByState.size
@@ -4763,6 +4850,7 @@ for (const page of staticPages) {
   let headExtra = '';
 
   if (meta.path === '/') {
+    headExtra = lcpPreloadTag('/assets/img/fallbacks/patch-03.jpg', '100vw');
     jsonld = {
       '@context': 'https://schema.org',
       '@graph': [
@@ -5547,7 +5635,7 @@ for (const l of listings) {
 
   const body = `${l.sample ? `<div class="notice"><p><strong>Sample listing.</strong> This is placeholder data used to demonstrate the directory layout. It is excluded from search engines and will be replaced when the live Outscraper import runs.</p></div>` : ''}
 <figure class="detail-hero">
-  ${listingImage(l, { className: 'detail-hero-img', sizes: '(min-width: 900px) 900px, 100vw', size: 'hero', loading: 'eager', fetchPriority: 'high' })}
+  ${listingImage(l, { className: 'detail-hero-img', sizes: '(min-width: 900px) 900px, calc(100vw - 2.5rem)', size: 'hero', loading: 'eager', fetchPriority: 'high' })}
   <figcaption>${ownedPhoto(l.photo) ? `Photo of ${esc(l.name)}` : `A seasonal stand-in is shown until ${esc(l.name)} shares a photo.`}</figcaption>
 </figure>
 ${renderAdSlot('square')}
@@ -5705,7 +5793,9 @@ ${stayNearbyHtml(l, place, address, hasLocation)}`;
     hasLocation ? `<script src="/assets/js/stay22-embed.js?v=${ASSET_VERSION}" defer></script>` : '',
   ].filter(Boolean).join('\n');
 
-  writePage(path, render(meta, body, { jsonld, scripts }));
+  const listingHeroSrc = ownedPhoto(l.photo) || fallbackPhotoFor(l);
+  const listingHeadExtra = lcpPreloadTag(listingHeroSrc, '(min-width: 900px) 900px, calc(100vw - 2.5rem)');
+  writePage(path, render(meta, body, { jsonld, scripts, headExtra: listingHeadExtra }));
   if (!l.sample) addToSitemap(path, '0.6', 'monthly');
 }
 

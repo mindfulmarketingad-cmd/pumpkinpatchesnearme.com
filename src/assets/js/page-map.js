@@ -107,15 +107,15 @@
   // Same nine photos and the same slug hash the build uses, so a farm shows
   // the same fallback here as it does on its own server-rendered pages.
   var FALLBACK_PHOTOS = [
-    '/assets/img/fallbacks/pumpkin-patch-field.jpg',
-    '/assets/img/fallbacks/patch-01.jpg',
-    '/assets/img/fallbacks/patch-02.jpg',
-    '/assets/img/fallbacks/patch-03.jpg',
-    '/assets/img/fallbacks/patch-04.jpg',
-    '/assets/img/fallbacks/patch-05.jpg',
-    '/assets/img/fallbacks/patch-06.jpg',
-    '/assets/img/fallbacks/pumpkins-crate.jpg',
-    '/assets/img/fallbacks/petting-zoo.jpg'
+    '/assets/img/fallbacks/pumpkin-patch-field.webp',
+    '/assets/img/fallbacks/patch-01.webp',
+    '/assets/img/fallbacks/patch-02.webp',
+    '/assets/img/fallbacks/patch-03.webp',
+    '/assets/img/fallbacks/patch-04.webp',
+    '/assets/img/fallbacks/patch-05.webp',
+    '/assets/img/fallbacks/patch-06.webp',
+    '/assets/img/fallbacks/pumpkins-crate.webp',
+    '/assets/img/fallbacks/petting-zoo.webp'
   ];
 
   function seededHash(seed) {
@@ -131,9 +131,10 @@
 
   function imgHtml(item) {
     var fallback = fallbackPhoto(item);
+    var fallbackJpg = fallback.replace(/\.webp$/, '.jpg');
     var owned = usablePhoto(item.photo);
     var src = owned ? resizedPhotoUrl(owned, 240, 120) : fallback;
-    var onerror = owned ? ' onerror="this.onerror=null;this.src=\'' + fallback + '\';"' : '';
+    var onerror = ' onerror="this.onerror=null;this.src=\'' + fallbackJpg + '\';"';
     return '<img class="map-popup-img" src="' + esc(src) + '" alt="' + esc(item.name) + '" width="240" height="120" loading="lazy" decoding="async"' + onerror + '>';
   }
 

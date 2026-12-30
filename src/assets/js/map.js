@@ -62,15 +62,15 @@
   // Same nine photos and the same slug hash the build uses, so a farm shows
   // the same fallback here as it does on its own server-rendered pages.
   var FALLBACK_PHOTOS = [
-    '/assets/img/fallbacks/pumpkin-patch-field.jpg',
-    '/assets/img/fallbacks/patch-01.jpg',
-    '/assets/img/fallbacks/patch-02.jpg',
-    '/assets/img/fallbacks/patch-03.jpg',
-    '/assets/img/fallbacks/patch-04.jpg',
-    '/assets/img/fallbacks/patch-05.jpg',
-    '/assets/img/fallbacks/patch-06.jpg',
-    '/assets/img/fallbacks/pumpkins-crate.jpg',
-    '/assets/img/fallbacks/petting-zoo.jpg'
+    '/assets/img/fallbacks/pumpkin-patch-field.webp',
+    '/assets/img/fallbacks/patch-01.webp',
+    '/assets/img/fallbacks/patch-02.webp',
+    '/assets/img/fallbacks/patch-03.webp',
+    '/assets/img/fallbacks/patch-04.webp',
+    '/assets/img/fallbacks/patch-05.webp',
+    '/assets/img/fallbacks/patch-06.webp',
+    '/assets/img/fallbacks/pumpkins-crate.webp',
+    '/assets/img/fallbacks/petting-zoo.webp'
   ];
 
   function seededHash(seed) {
@@ -86,9 +86,10 @@
 
   function imgHtml(item, className, width, height) {
     var fallback = fallbackPhoto(item);
+    var fallbackJpg = fallback.replace(/\.webp$/, '.jpg');
     var owned = usablePhoto(item.photo);
     var src = owned ? resizedPhotoUrl(owned, width, height) : fallback;
-    var onerror = owned ? ' onerror="this.onerror=null;this.src=\'' + fallback + '\';"' : '';
+    var onerror = ' onerror="this.onerror=null;this.src=\'' + fallbackJpg + '\';"';
     return '<img class="' + className + '" src="' + esc(src) + '" alt="' + esc(item.name) + '" width="' + width + '" height="' + height + '" loading="lazy" decoding="async"' + onerror + '>';
   }
 
@@ -741,6 +742,9 @@
     });
   }
 
+  // Hold the 200KB listings payload until the browser is idle so it does
+  // not compete with the hero image that Lighthouse records as LCP.
+  function startListingsApp() {
   fetch('/data/listings.json')
     .then(function (res) { return res.json(); })
     .then(function (payload) {
@@ -779,4 +783,11 @@
       els.list.innerHTML = '<div class="empty-state"><h3>Listings could not be loaded</h3>' +
         '<p>Refresh the page to try again, or <a href="/states/">browse pumpkin patches by state</a>.</p></div>';
     });
+  }
+
+  if ('requestIdleCallback' in window) {
+    requestIdleCallback(startListingsApp, { timeout: 1800 });
+  } else {
+    window.addEventListener('load', startListingsApp);
+  }
 })();

@@ -417,6 +417,7 @@ html.promo-off { --promo-h: 0px; }
 .results-scope { font-size: 0.85rem; color: var(--muted); }
 
 .hero-photo { position: relative; flex: 1; min-height: 0; background: #dfe7e2; overflow: hidden; }
+.hero-photo picture { display: contents; }
 .hero-photo img {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
 }
@@ -471,6 +472,7 @@ html.promo-off { --promo-h: 0px; }
 .listing-card-media {
   display: block; aspect-ratio: 8 / 5; overflow: hidden; background: var(--orange-50);
 }
+.listing-card-media picture { display: contents; }
 .listing-card-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .listing-card:hover .listing-card-img { transform: scale(1.03); }
 .listing-card-img { transition: transform 0.3s ease; }
@@ -523,6 +525,10 @@ a.pillar-reviews-link:hover span:not(.rating):not(.stars) { text-decoration: und
 .carousel-wrap { position: relative; margin: 0 -0.1rem; }
 .carousel-track {
   display: flex; gap: 1.1rem; overflow-x: auto; padding: 0.15rem 0.1rem 0.9rem;
+  /* Match snapport inset to the track padding so the first card is already
+     aligned on load. Without this, proximity snap nudges every row ~2px and
+     that unsolicited scroll can cancel Largest Contentful Paint. */
+  scroll-padding-inline: 0.1rem;
   scroll-snap-type: x proximity; scroll-behavior: smooth; -webkit-overflow-scrolling: touch;
 }
 .carousel-track > .listing-card {
@@ -973,6 +979,7 @@ a.tag-link:hover { background: var(--orange); border-color: var(--orange); color
 .post-figure figcaption { margin-top: 0.5rem; font-size: 0.85rem; color: var(--muted); }
 
 .detail-hero { margin: 0 0 1.75rem; }
+.detail-hero picture { display: contents; }
 .detail-hero-img {
   width: 100%; aspect-ratio: 16 / 7; object-fit: cover; display: block;
   border-radius: var(--r-lg); background: var(--orange-50);
